@@ -14,8 +14,9 @@ jobs:
         with:
           node-version: 20
       - run: npm ci
-      - run: npx electron-builder --win nsis
+      - run: npx electron-builder --win nsis --publish never
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: eclipse-pro-setup
           path: dist/Eclipse-Pro-Setup.exe

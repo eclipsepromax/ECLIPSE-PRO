@@ -19,11 +19,32 @@
     "appId": "com.eclipse.pro",
     "productName": "Eclipse Pro",
     "copyright": "Eclipse Pro",
-    "directories": { "buildResources": "build", "output": "dist" },
-    "files": ["main.js", "preload.js", "src/**/*", "build/icon.png"],
-    "mac": { "target": ["dmg"], "identity": null, "category": "public.app-category.developer-tools" },
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "build/icon.png"
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "identity": null,
+      "category": "public.app-category.developer-tools"
+    },
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "artifactName": "Eclipse-Pro-Setup.exe",
       "icon": "build/icon.png"
     },
@@ -36,5 +57,9 @@
       "shortcutName": "Eclipse Pro",
       "deleteAppDataOnUninstall": false
     }
+  },
+  "author": {
+    "name": "Eclipse Pro",
+    "email": "eclipsepromax@users.noreply.github.com"
   }
 }
