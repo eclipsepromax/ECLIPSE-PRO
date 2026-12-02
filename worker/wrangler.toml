@@ -1,0 +1,7 @@
+name = "eclipse-pro-license"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[[kv_namespaces]]
+binding = "LICENSES"
+id = "34c3191ff0db474ca2bc4b6f0d909bfe"

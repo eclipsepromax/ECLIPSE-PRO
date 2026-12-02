@@ -1,0 +1,187 @@
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'content-type,authorization',
+  'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS'
+};
+const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json', ...CORS } });
+const html = (h) => new Response(h, { headers: { 'content-type': 'text/html;charset=utf-8' } });
+
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newKey() {
+  const b = crypto.getRandomValues(new Uint8Array(15));
+  const c = [...b].map(x => ALPHABET[x % ALPHABET.length]);
+  return 'ECL-' + [0, 5, 10].map(i => c.slice(i, i + 5).join('')).join('-');
+}
+const norm = (k) => String(k || '').trim().toUpperCase().replace(/\s+/g, '');
+const licId = (k) => 'lic:' + norm(k);
+const adminOk = (req, env) => (req.headers.get('authorization') || '') === 'Bearer ' + env.ADMIN_PASS;
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const p = url.pathname;
+
+    if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+
+    /* ---------- public ---------- */
+
+    if (p === '/api/activate' && req.method === 'POST') {
+      const { key, deviceId, deviceLabel } = await req.json().catch(() => ({}));
+      const k = norm(key);
+      if (!k || !deviceId) return json({ error: 'key and deviceId required' }, 400);
+
+      const raw = await env.LICENSES.get(licId(k));
+      if (!raw) return json({ error: 'Invalid license key' }, 404);
+      const lic = JSON.parse(raw);
+      if (lic.revoked) return json({ error: 'License revoked' }, 403);
+
+      const now = Date.now();
+      if (lic.expiresAt && now > lic.expiresAt) return json({ error: 'License expired' }, 410);
+
+      if (lic.deviceId && lic.deviceId !== deviceId) {
+        return json({ error: 'Key already activated on another device' }, 409);
+      }
+
+      if (!lic.deviceId) {
+        lic.deviceId = deviceId;
+        lic.deviceLabel = deviceLabel || 'unknown';
+        lic.activatedAt = now;
+        lic.expiresAt = now + 24 * 60 * 60 * 1000;
+        await env.LICENSES.put(licId(k), JSON.stringify(lic));
+      }
+      return json({ ok: true, expiresAt: lic.expiresAt });
+    }
+
+    if (p === '/api/verify' && req.method === 'POST') {
+      const { key, deviceId } = await req.json().catch(() => ({}));
+      const raw = await env.LICENSES.get(licId(key));
+      if (!raw) return json({ ok: false, error: 'Invalid license key' }, 404);
+      const lic = JSON.parse(raw);
+      if (lic.revoked) return json({ ok: false, error: 'License revoked' }, 403);
+      if (lic.deviceId !== deviceId) return json({ ok: false, error: 'Device mismatch' }, 409);
+      if (Date.now() > lic.expiresAt) return json({ ok: false, error: 'License expired' }, 410);
+      return json({ ok: true, expiresAt: lic.expiresAt });
+    }
+
+    /* ---------- admin ---------- */
+
+    if (p === '/admin') return html(ADMIN_HTML);
+
+    if (p === '/api/admin/login' && req.method === 'POST') {
+      const { pass } = await req.json().catch(() => ({}));
+      return json({ ok: pass === env.ADMIN_PASS });
+    }
+
+    if (p.startsWith('/api/admin/')) {
+      if (!adminOk(req, env)) return json({ error: 'unauthorized' }, 401);
+
+      if (p === '/api/admin/keys' && req.method === 'GET') {
+        const list = await env.LICENSES.list({ prefix: 'lic:' });
+        const out = [];
+        for (const k of list.keys) {
+          const raw = await env.LICENSES.get(k.name);
+          if (raw) out.push(JSON.parse(raw));
+        }
+        out.sort((a, b) => b.createdAt - a.createdAt);
+        return json(out);
+      }
+
+      if (p === '/api/admin/keys' && req.method === 'POST') {
+        const { count = 1, note = '' } = await req.json().catch(() => ({}));
+        const n = Math.min(Math.max(parseInt(count) || 1, 1), 50);
+        const made = [];
+        for (let i = 0; i < n; i++) {
+          const key = newKey();
+          const rec = { key, note, createdAt: Date.now(), activatedAt: null, expiresAt: null, deviceId: null, deviceLabel: null, revoked: false };
+          await env.LICENSES.put(licId(key), JSON.stringify(rec));
+          made.push(key);
+        }
+        return json({ keys: made });
+      }
+
+      if (p === '/api/admin/revoke' && req.method === 'POST') {
+        const { key } = await req.json().catch(() => ({}));
+        const raw = await env.LICENSES.get(licId(key));
+        if (!raw) return json({ error: 'not found' }, 404);
+        const lic = JSON.parse(raw);
+        lic.revoked = true;
+        await env.LICENSES.put(licId(key), JSON.stringify(lic));
+        return json({ ok: true });
+      }
+
+      if (p === '/api/admin/reset' && req.method === 'POST') {
+        const { key } = await req.json().catch(() => ({}));
+        const raw = await env.LICENSES.get(licId(key));
+        if (!raw) return json({ error: 'not found' }, 404);
+        const lic = JSON.parse(raw);
+        lic.deviceId = null; lic.deviceLabel = null; lic.activatedAt = null; lic.expiresAt = null;
+        await env.LICENSES.put(licId(key), JSON.stringify(lic));
+        return json({ ok: true });
+      }
+
+      if (p === '/api/admin/key' && req.method === 'DELETE') {
+        const { key } = await req.json().catch(() => ({}));
+        await env.LICENSES.delete(licId(key));
+        return json({ ok: true });
+      }
+    }
+
+    return json({ error: 'not found' }, 404);
+  }
+};
+
+const ADMIN_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>Eclipse Pro Admin</title>
+<style>
+body{font:13px/1.5 -apple-system,system-ui,sans-serif;background:#0b0d12;color:#e6ebf5;padding:20px;max-width:900px;margin:auto}
+h1{font-size:16px;margin-bottom:12px}.row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+input,button{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid #2b3345;background:#12161f;color:#e6ebf5}
+button{background:#4f8cff;border-color:#4f8cff;cursor:pointer;font-weight:600}button:hover{filter:brightness(1.15)}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:11.5px}
+th,td{border-bottom:1px solid #1e2430;padding:6px;text-align:left}
+code{background:#1b2230;padding:2px 5px;border-radius:4px}
+.bad{color:#ff7b7b}.good{color:#63d68a}.muted{color:#8b95a8}
+</style></head><body>
+<h1>Eclipse Pro — License Admin</h1>
+<div class="row">
+  <input id="pass" type="password" placeholder="Admin password" style="width:220px">
+  <button onclick="login()">Login</button>
+  <button onclick="create(1)">+ 1 key</button>
+  <button onclick="create(5)">+ 5 keys</button>
+  <button onclick="load()">Refresh</button>
+</div>
+<input id="note" placeholder="Note (optional)" style="width:100%;margin-bottom:12px">
+<div id="out" class="muted">Login chey.</div>
+<table id="tbl"></table>
+<script>
+let PASS = localStorage.getItem('ep_pass') || '';
+if (PASS) { document.getElementById('pass').value = PASS; load(); }
+function hdr(){ return { 'content-type':'application/json', 'authorization':'Bearer '+PASS }; }
+async function login(){
+  PASS = document.getElementById('pass').value.trim();
+  const r = await fetch('/api/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pass:PASS})});
+  const d = await r.json();
+  if (d.ok){ localStorage.setItem('ep_pass',PASS); load(); } else { document.getElementById('out').textContent='Wrong password'; }
+}
+async function create(n){
+  const r = await fetch('/api/admin/keys',{method:'POST',headers:hdr(),body:JSON.stringify({count:n,note:document.getElementById('note').value})});
+  const d = await r.json();
+  document.getElementById('out').innerHTML = '<b>Generated:</b> ' + (d.keys||[]).map(k=>'<code>'+k+'</code>').join(' ');
+  load();
+}
+async function load(){
+  const r = await fetch('/api/admin/keys',{headers:hdr()});
+  if (!r.ok) return;
+  const rows = await r.json();
+  const t = document.getElementById('tbl');
+  t.innerHTML = '<tr><th>Key</th><th>Status</th><th>Device</th><th>Expires</th><th></th></tr>';
+  for (const k of rows){
+    const now = Date.now();
+    const st = k.revoked ? '<span class="bad">revoked</span>' : k.expiresAt && now > k.expiresAt ? '<span class="bad">expired</span>' : k.deviceId ? '<span class="good">active</span>' : '<span class="muted">unused</span>';
+    t.insertAdjacentHTML('beforeend', '<tr><td><code>'+k.key+'</code></td><td>'+st+'</td><td>'+ (k.deviceLabel||'—') +'</td><td>'+(k.expiresAt?new Date(k.expiresAt).toLocaleString():'—')+'</td><td><button onclick="act(\\''+k.key+'\\',\\'reset\\')">Reset device</button> <button onclick="act(\\''+k.key+'\\',\\'revoke\\')">Revoke</button></td></tr>');
+  }
+}
+async function act(key, what){
+  await fetch('/api/admin/'+what,{method:'POST',headers:hdr(),body:JSON.stringify({key})});
+  load();
+}
+</script></body></html>`;

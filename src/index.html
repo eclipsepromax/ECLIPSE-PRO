@@ -1,0 +1,100 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+<link rel="stylesheet" href="style.css" />
+<title>Eclipse Pro</title>
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">ECLIPSE <span>PRO</span></div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="home">Home</button>
+    <button class="tab" data-tab="guidance">Guidance</button>
+    <button class="tab" data-tab="gemini">Gemini</button>
+  </nav>
+  <div class="ctrls">
+    <button id="ctBtn" title="Click-through (Ctrl+Shift+X)">&#x292C;</button>
+    <button id="minBtn" title="Minimize">&#x2013;</button>
+    <button id="quitBtn" title="Quit (Ctrl+Shift+Q)">&times;</button>
+  </div>
+</header>
+
+<main>
+  <div id="lock" class="lock">
+    <h1>ECLIPSE PRO</h1>
+    <p class="lock-sub">License key enter chey. Okka key = okka device, 24 hours.</p>
+    <input id="licInput" placeholder="ECL-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false" />
+    <button id="licBtn">Activate</button>
+    <p id="licMsg" class="lic-msg"></p>
+    <p class="lic-dev">Device ID: <code id="devId">&mdash;</code></p>
+    <p class="lic-contact">Key kavali ante: <b>Telegram @eclipsepromax</b><br><a href="https://t.me/eclipsepromax">t.me/eclipsepromax</a></p>
+  </div>
+
+  <section id="home" class="pane active">
+    <h1>Key Guide</h1>
+    <p class="sub">Test lo unnappudu ee keys matrame vaadu. Overlay focus ni dhachaadu.</p>
+    <div class="grid">
+      <div class="card"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd><b>Hide / Show</b><span>Instant toggle. CodeTantra focus pothundi kaadhu.</span></div>
+      <div class="card"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd><b>Ask Gemini</b><span>Gemini open + input box ready.</span></div>
+      <div class="card"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>V</kbd><b>Paste Question</b><span>Clipboard text Gemini lo paste avutundi.</span></div>
+      <div class="card"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>X</kbd><b>Click-Through</b><span>Clicks CodeTantra ki veltai.</span></div>
+      <div class="card"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>&uarr;</kbd><b>Opacity Up</b><span>Overlay ni solid cheyyi.</span></div>
+      <div class="card"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>&darr;</kbd><b>Opacity Down</b><span>Transparent — background chudu.</span></div>
+      <div class="card"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd><b>Home</b><span>Ee page ki tirigi raa.</span></div>
+      <div class="card"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Q</kbd><b>Quit</b><span>App close.</span></div>
+    </div>
+    <h2>Workflow</h2>
+    <ol class="flow">
+      <li>CodeTantra Sea lo question chudu.</li>
+      <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> — Gemini ready.</li>
+      <li>Question type chesi Enter.</li>
+      <li>Answer chadivi, CodeTantra lo manual ga type chey.</li>
+      <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> — overlay hide.</li>
+    </ol>
+  </section>
+
+  <section id="guidance" class="pane">
+    <h1>Windows Setup Guide</h1>
+    <h2>1. Install</h2>
+    <ol class="flow">
+      <li><b>Eclipse Pro Setup.exe</b> download chey.</li>
+      <li>Double click chey. SmartScreen vasthe <b>More info &rarr; Run anyway</b>.</li>
+      <li>Install ayyaka Start Menu nunchi open chey.</li>
+    </ol>
+    <h2>2. License</h2>
+    <ol class="flow">
+      <li>Telegram <a href="https://t.me/eclipsepromax">@eclipsepromax</a> lo key adugu.</li>
+      <li>App lo key paste chesi <b>Activate</b> press chey.</li>
+      <li>Key 24 hours valid, ee device ki matrame.</li>
+    </ol>
+    <h2>3. CodeTantra lo overlay</h2>
+    <ol class="flow">
+      <li>CodeTantra Sea open chey.</li>
+      <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> — overlay show/hide.</li>
+      <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> — Gemini ready.</li>
+      <li>Question type chesi answer chudu, CodeTantra lo manual ga raayu.</li>
+    </ol>
+    <h2>Troubleshooting</h2>
+    <ul class="flow">
+      <li>Hotkey pani cheyyakapothe — tray icon nunchi click chey.</li>
+      <li>Overlay kinda pothunte — CodeTantra ni windowed ga vaadu.</li>
+      <li>"Key already activated" vasthe — Telegram lo cheppu, admin reset chestadu.</li>
+    </ul>
+  </section>
+
+  <section id="gemini" class="pane">
+    <div class="gbar">
+      <button id="loginBtn">Login in separate window</button>
+      <button id="reloadBtn">Reload</button>
+    </div>
+    <div id="gwrap"></div>
+    <div id="loadErr" class="overlay-msg hidden">Load fail ayindi. <button id="retry">Retry</button></div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

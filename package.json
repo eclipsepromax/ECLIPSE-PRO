@@ -1,0 +1,40 @@
+{
+  "name": "eclipse-pro",
+  "version": "1.0.0",
+  "description": "Eclipse Pro - overlay assistant",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:mac": "electron-builder --mac dmg",
+    "build:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "node-machine-id": "^1.1.12"
+  },
+  "build": {
+    "appId": "com.eclipse.pro",
+    "productName": "Eclipse Pro",
+    "copyright": "Eclipse Pro",
+    "directories": { "buildResources": "build", "output": "dist" },
+    "files": ["main.js", "preload.js", "src/**/*", "build/icon.png"],
+    "mac": { "target": ["dmg"], "identity": null, "category": "public.app-category.developer-tools" },
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "Eclipse-Pro-Setup.exe",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Eclipse Pro",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
