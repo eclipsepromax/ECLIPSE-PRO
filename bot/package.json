@@ -1,0 +1,15 @@
+{
+  "name": "eclipse-pro-bot",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js",
+    "login": "node login.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "grammy": "^1.30.0",
+    "playwright": "^1.49.0"
+  }
+}

@@ -63,7 +63,105 @@ export default {
       return json({ ok: true, expiresAt: lic.expiresAt });
     }
 
-    /* ---------- admin ---------- */
+    
+/* ---------- telegram bot ---------- */
+
+const botOk = (req, env) => (req.headers.get('x-bot-key') || '') === env.BOT_KEY;
+const normCode = (c) => String(c || '').replace(/[\s-]/g, '').toUpperCase();
+const validCode = (c) => /^[A-Z0-9]{12,20}$/.test(c);
+
+async function rateOk(env, tgId) {
+  const k = 'rl:' + tgId;
+  const n = parseInt((await env.LICENSES.get(k)) || '0');
+  if (n >= 5) return false;
+  await env.LICENSES.put(k, String(n + 1), { expirationTtl: 3600 });
+  return true;
+}
+
+async function makeKey(env, extra) {
+  const key = newKey();
+  const lic = {
+    key, createdAt: Date.now(), activatedAt: null, expiresAt: null,
+    deviceId: null, deviceLabel: null, revoked: false,
+    note: extra.note || 'telegram', source: 'telegram',
+    tgId: extra.tgId || null, tgUser: extra.tgUser || null
+  };
+  await env.LICENSES.put(licId(key), JSON.stringify(lic));
+  return key;
+}
+
+if (p === '/api/bot/claim' && req.method === 'POST') {
+  if (!botOk(req, env)) return json({ error: 'unauthorized' }, 401);
+  const { code, tgId, tgUser } = await req.json().catch(() => ({}));
+  const c = normCode(code);
+  if (!validCode(c)) return json({ error: 'bad_format' }, 400);
+  if (!(await rateOk(env, tgId))) return json({ error: 'rate' }, 429);
+
+  const raw = await env.LICENSES.get('code:' + c);
+  if (raw) {
+    const rec = JSON.parse(raw);
+    if (rec.state === 'used') return json({ error: 'used', at: rec.at }, 409);
+    if (rec.state === 'pending' && Date.now() - rec.at < 15 * 60 * 1000) {
+      if (rec.tgId === tgId) return json({ ok: true, claimId: rec.claimId, resumed: true });
+      return json({ error: 'pending' }, 409);
+    }
+  }
+  const claimId = crypto.randomUUID();
+  await env.LICENSES.put('code:' + c, JSON.stringify({ state: 'pending', tgId, tgUser, claimId, at: Date.now() }));
+  return json({ ok: true, claimId });
+}
+
+if (p === '/api/bot/finish' && req.method === 'POST') {
+  if (!botOk(req, env)) return json({ error: 'unauthorized' }, 401);
+  const { code, claimId, tgId, tgUser, note } = await req.json().catch(() => ({}));
+  const c = normCode(code);
+  const raw = await env.LICENSES.get('code:' + c);
+  if (!raw) return json({ error: 'no_claim' }, 409);
+  const rec = JSON.parse(raw);
+  if (rec.claimId !== claimId) return json({ error: 'claim_mismatch' }, 409);
+  if (rec.state === 'used' && rec.key) return json({ ok: true, key: rec.key, replay: true });
+
+  const key = await makeKey(env, { note: note || ('tg:' + (tgUser || tgId)), tgId, tgUser });
+  await env.LICENSES.put('code:' + c, JSON.stringify({ state: 'used', tgId, tgUser, claimId, at: Date.now(), key }));
+  return json({ ok: true, key });
+}
+
+if (p === '/api/bot/reject' && req.method === 'POST') {
+  if (!botOk(req, env)) return json({ error: 'unauthorized' }, 401);
+  const { code, claimId, reason } = await req.json().catch(() => ({}));
+  const c = normCode(code);
+  const raw = await env.LICENSES.get('code:' + c);
+  if (raw) {
+    const rec = JSON.parse(raw);
+    if (rec.claimId === claimId && rec.state !== 'used') await env.LICENSES.delete('code:' + c);
+  }
+  return json({ ok: true, reason: reason || null });
+}
+
+if (p === '/api/bot/gen' && req.method === 'POST') {
+  if (!botOk(req, env)) return json({ error: 'unauthorized' }, 401);
+  const { count = 1, note = 'manual' } = await req.json().catch(() => ({}));
+  const n = Math.min(Math.max(parseInt(count) || 1, 1), 20);
+  const keys = [];
+  for (let i = 0; i < n; i++) keys.push(await makeKey(env, { note }));
+  return json({ ok: true, keys });
+}
+
+if (p === '/api/bot/stats' && req.method === 'GET') {
+  if (!botOk(req, env)) return json({ error: 'unauthorized' }, 401);
+  const list = await env.LICENSES.list({ prefix: 'lic:' });
+  let unused = 0, active = 0, expired = 0, revoked = 0;
+  for (const k of list.keys) {
+    const l = JSON.parse((await env.LICENSES.get(k.name)) || '{}');
+    if (l.revoked) revoked++;
+    else if (l.expiresAt && Date.now() > l.expiresAt) expired++;
+    else if (l.deviceId) active++;
+    else unused++;
+  }
+  return json({ total: list.keys.length, unused, active, expired, revoked });
+}
+
+/* ---------- admin ---------- */
 
     if (p === '/admin') return html(ADMIN_HTML);
 

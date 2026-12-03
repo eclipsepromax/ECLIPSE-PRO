@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: eclipse-pro-bot
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: bot
+    buildCommand: npm i --omit=dev
+    startCommand: node bot.js
+    envVars:
+      - key: MODE
+        value: approve
+      - key: PRICE
+        value: Rs 92
+      - key: API
+        value: https://eclipse-pro-license.sebai-promax.workers.dev
+      - key: SITE
+        value: https://eclipse-pro-license.sebai-promax.workers.dev/download
+      - key: BOT_TOKEN
+        sync: false
+      - key: BOT_KEY
+        sync: false
+      - key: ADMIN_ID
+        sync: false
