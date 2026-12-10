@@ -247,13 +247,16 @@ async function doType(opts) {
 
 /* ---------- overlay ---------- */
 
+const SEB_LEVEL = 3;
+
 function harden() {
-  if (!win) return;
-  win.setAlwaysOnTop(true, 'screen-saver', 1);
-  if (isMac) {
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    win.setHiddenInMissionControl(true);
-  }
+if (!win) return;
+if (isMac) app.show();
+win.setAlwaysOnTop(true, 'screen-saver', SEB_LEVEL);
+if (isMac) {
+win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+win.setHiddenInMissionControl(true);
+}
 }
 
 function logState(tag) {
@@ -308,20 +311,31 @@ function setClickThrough(on) {
   win.webContents.send('state', { clickThrough });
 }
 
+let lastShowAt = 0;
+
 function forceShow() {
-  if (!win) return;
-  if (isMac) app.focus({ steal: true });
-  harden();
-  win.show();
-  win.moveTop();
-  win.setAlwaysOnTop(true, 'screen-saver', 1);
-  logState('forceShow');
+if (!win) return;
+if (isMac) app.show();
+if (sebRunning && !sebMode) sebShield(true);
+harden();
+win.showInactive();
+win.moveTop();
+win.setAlwaysOnTop(true, 'screen-saver', SEB_LEVEL);
+lastShowAt = Date.now();
+let n = 0;
+const beat = setInterval(() => {
+if (!win || win.isDestroyed()) { clearInterval(beat); return; }
+win.setAlwaysOnTop(true, 'screen-saver', SEB_LEVEL);
+win.moveTop();
+if (++n >= 8) clearInterval(beat);
+}, 400);
+logState('forceShow');
 }
 
 function toggleVisible() {
-  if (!win) return;
-  if (win.isVisible()) win.hide();
-  else forceShow();
+if (!win) return;
+if (win.isVisible() && Date.now() - lastShowAt > 1200) win.hide();
+else forceShow();
 }
 
 function showAndFocus() {
@@ -549,23 +563,45 @@ sebMode = !!on;
 if (sebTimer) { clearInterval(sebTimer); sebTimer = null; }
 
 if (sebMode) {
-win.setAlwaysOnTop(true, 'screen-saver', 1);
+if (isMac) app.show();
+win.setAlwaysOnTop(true, 'screen-saver', SEB_LEVEL);
 win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 win.moveTop();
 if (opacity < 0.96) { opacity = 0.97; win.setOpacity(opacity); }
 sebTimer = setInterval(() => {
 if (!win || !sebMode) return;
-win.setAlwaysOnTop(true, 'screen-saver', 1);
+win.setAlwaysOnTop(true, 'screen-saver', SEB_LEVEL);
 win.moveTop();
 sebTick++;
 if (!isMac && sebTick % 3 === 0) psTopmost();
-}, 1200);
+}, 900);
 } else {
 win.setAlwaysOnTop(true, 'screen-saver');
 }
 
 win.webContents.send('state', { seb: sebMode });
 console.log('[seb]', sebMode ? 'shield ON' : 'shield OFF');
+}
+
+let sebRunning = false;
+let sebWatch = null;
+
+function watchSeb() {
+if (sebWatch) return;
+sebWatch = setInterval(() => {
+execFile('pgrep', ['-f', 'Safe Exam Browser'], (e, out) => {
+const on = !e && !!String(out || '').trim();
+if (on === sebRunning) return;
+sebRunning = on;
+console.log('[seb] browser', on ? 'detected' : 'closed');
+if (on) {
+if (!sebMode) sebShield(true);
+forceShow();
+} else if (sebMode) {
+sebShield(false);
+}
+});
+}, 2500);
 }
 
 function createTray() {
@@ -651,6 +687,7 @@ ipcMain.handle('typer:run', async (_e, opts) => {
 });
 
   createWindow();
+watchSeb();
   createTray();
   registerKeys();
 

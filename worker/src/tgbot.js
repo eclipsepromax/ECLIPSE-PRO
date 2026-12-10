@@ -358,18 +358,23 @@ chat,
 <blockquote>Windows 10 / 11 · 64-bit · ~90 MB</blockquote>
 
 ${RULE}
-⚠️ <b>Windows will warn</b> — the app is unsigned.
-Expected, not a virus.
+⚠️ <b>Windows will warn you</b> — the app is unsigned.
+That is expected, not a virus.
 
-1️⃣ Right-click file → <b>Properties</b> → tick <b>Unblock</b> → Apply
-2️⃣ Run → <b>More info</b> → <b>Run anyway</b>
-3️⃣ Open from Start Menu
+1️⃣ Right-click the downloaded file → <b>Properties</b>
+2️⃣ Tick <b>Unblock</b> → <b>Apply</b>
+3️⃣ Run the file → <b>More info</b> → <b>Run anyway</b>
+4️⃣ Open Eclipse Pro from the Start Menu
 
 ${RULE}
 🔑 Then paste your key in the app → <b>Activate</b>.
 
 💬 Issues? /contact`,
-{ reply_markup: { inline_keyboard: [[{ text: '📥 Download installer', url: INSTALL_URL }]] } }
+{
+reply_markup: {
+inline_keyboard: [[{ text: '📥 Download Eclipse Pro (Windows)', url: WIN_URL }]]
+}
+}
 );
 }
 
