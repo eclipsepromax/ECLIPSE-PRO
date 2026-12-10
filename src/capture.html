@@ -1,0 +1,122 @@
+<!doctype html><html><head><meta charset="utf-8" />
+<style>
+* { margin:0; padding:0; box-sizing:border-box; user-select: none; }
+html, body { width:100%; height:100%; background: transparent; overflow: hidden; cursor: crosshair; }
+#dim { position: fixed; inset: 0; background: rgba(6,8,12,.45); }
+#sel { position: fixed; border: 1.5px solid #4f8cff; background: rgba(79,140,255,.10); display: none; }
+#hint { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); background: #0b0d12; color: #cfd8e6; font: 12px -apple-system, system-ui, sans-serif; padding: 7px 14px; border-radius: 7px; border: 1px solid #2b3345; max-width: 90vw; }
+#bar { position: fixed; display: none; gap: 6px; background: #0b0d12; border: 1px solid #2b3345; border-radius: 8px; padding: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.5); cursor: default; z-index: 50; }
+#bar button { border: 0; border-radius: 6px; padding: 8px 13px; font: 700 11.5px -apple-system, system-ui, sans-serif; cursor: pointer; }
+#bSave { background: #4f8cff; color: #fff; }
+#bGem { background: #1b2230; color: #cfd8e6; }
+#bCancel { background: transparent; color: #8b95a8; }
+#dbg { position: fixed; left: 10px; bottom: 10px; background: #000; color: #0f0; font: 11px/1.5 ui-monospace, monospace; padding: 8px 10px; border-radius: 6px; z-index: 60; white-space: pre; }
+</style></head><body>
+<div id="dim"></div><div id="sel"></div>
+<div id="hint">Drag chesi select chey</div>
+<div id="bar">
+  <button id="bSave">Save to Downloads</button>
+  <button id="bGem">Gemini</button>
+  <button id="bCancel">Cancel</button>
+</div>
+<div id="dbg"></div>
+<script>
+let sx = 0, sy = 0, dragging = false, rect = null, clicks = 0, keys = 0;
+const sel = document.getElementById('sel');
+const dim = document.getElementById('dim');
+const bar = document.getElementById('bar');
+const hint = document.getElementById('hint');
+const dbg = document.getElementById('dbg');
+
+function say(m) { hint.textContent = m; }
+function dbgUp(extra) {
+  dbg.textContent =
+    'api: ' + (window.eclipse ? 'yes' : 'NO') + '\n' +
+    'action: ' + (window.eclipse && typeof window.eclipse.captureAction === 'function' ? 'yes' : 'NO') + '\n' +
+    'rect: ' + (rect ? Math.round(rect.w) + 'x' + Math.round(rect.h) : 'null') + '\n' +
+    'clicks: ' + clicks + '  keys: ' + keys + '\n' +
+    'drag: ' + dragging + '\n' +
+    (extra || '');
+}
+window.onerror = (m) => { say('ERR ' + m); dbgUp('ERR: ' + m); };
+dbgUp();
+
+function placeBar(x, y, w, h) {
+  bar.style.display = 'flex';
+  const bw = bar.offsetWidth || 250;
+  const left = Math.max(8, Math.min(x, innerWidth - bw - 8));
+  let top = y + h + 10;
+  if (top + 50 > innerHeight) top = Math.max(8, y - 50);
+  bar.style.left = left + 'px';
+  bar.style.top = top + 'px';
+}
+
+function reset() {
+  sel.style.display = 'none';
+  bar.style.display = 'none';
+  rect = null;
+  dragging = false;
+  dbgUp('reset');
+}
+
+function cancel() {
+  dbgUp('cancel sent');
+  try { window.eclipse.captureCancel(); } catch (e) { say('cancel err ' + e.message); }
+  reset();
+}
+
+function act(what) {
+  clicks++;
+  dbgUp('act=' + what);
+  say('act ' + what);
+  if (!rect) { say('no rect'); return; }
+  if (!window.eclipse) { say('eclipse missing'); return; }
+  if (typeof window.eclipse.captureAction !== 'function') { say('captureAction missing'); return; }
+  try { window.eclipse.captureAction(rect, what); say('sent ' + what); } catch (e) { say('act err ' + e.message); }
+}
+
+dim.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); });
+dim.addEventListener('mousedown', (e) => {
+  if (e.button === 2) return;
+  bar.style.display = 'none';
+  rect = null;
+  dragging = true; sx = e.clientX; sy = e.clientY;
+  sel.style.display = 'block';
+  sel.style.left = sx + 'px'; sel.style.top = sy + 'px';
+  sel.style.width = '0px'; sel.style.height = '0px';
+  dbgUp('mousedown');
+});
+
+addEventListener('mousemove', (e) => {
+  if (!dragging) return;
+  const x = Math.min(e.clientX, sx), y = Math.min(e.clientY, sy);
+  const w = Math.abs(e.clientX - sx), h = Math.abs(e.clientY - sy);
+  sel.style.left = x + 'px'; sel.style.top = y + 'px';
+  sel.style.width = w + 'px'; sel.style.height = h + 'px';
+});
+
+addEventListener('mouseup', (e) => {
+  if (!dragging) return;
+  dragging = false;
+  const x = Math.min(e.clientX, sx), y = Math.min(e.clientY, sy);
+  const w = Math.abs(e.clientX - sx), h = Math.abs(e.clientY - sy);
+  if (w < 8 || h < 8) { cancel(); return; }
+  rect = { x, y, w, h };
+  placeBar(x, y, w, h);
+  say('selected ' + Math.round(w) + 'x' + Math.round(h));
+  dbgUp('mouseup');
+});
+
+bar.addEventListener('mousedown', (e) => { dbgUp('bar mousedown ' + e.target.id); });
+document.getElementById('bSave').onclick = () => act('save');
+document.getElementById('bGem').onclick = () => act('gemini');
+document.getElementById('bCancel').onclick = () => cancel();
+
+addEventListener('keydown', (e) => {
+  keys++;
+  dbgUp('key=' + e.key);
+  if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); cancel(); }
+  else if (rect && (e.key === 's' || e.key === 'S')) act('save');
+  else if (rect && (e.key === 'g' || e.key === 'G' || e.key === 'Enter')) act('gemini');
+});
+</script></body></html>

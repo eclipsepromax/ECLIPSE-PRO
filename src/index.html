@@ -13,10 +13,12 @@
   <nav class="tabs">
     <button class="tab active" data-tab="home">Home</button>
     <button class="tab" data-tab="guidance">Guidance</button>
-    <button class="tab" data-tab="gemini">Gemini</button>
+    <button class="tab" data-tab="typer">Typer</button>
+<button class="tab" data-tab="gemini">Gemini</button>
   </nav>
   <div class="ctrls">
-    <button id="ctBtn" title="Click-through (Ctrl+Shift+X)">&#x292C;</button>
+    <button id="sebBtn" title="SEB shield (Ctrl+Shift+B)">🛡</button>
+ <button id="ctBtn" title="Click-through (Ctrl+Shift+X)">&#x292C;</button>
     <button id="minBtn" title="Minimize">&#x2013;</button>
     <button id="quitBtn" title="Quit (Ctrl+Shift+Q)">&times;</button>
   </div>
@@ -77,7 +79,15 @@
       <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> — Gemini ready.</li>
       <li>Question type chesi answer chudu, CodeTantra lo manual ga raayu.</li>
     </ol>
-    <h2>Troubleshooting</h2>
+    <h2>Safe Exam Browser</h2>
+<ol class="flow">
+<li>SEB lo exam open chey.</li>
+<li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> nokku — shield ON.</li>
+<li>Overlay paina untundi, CodeTantra focus pothundi kaadhu.</li>
+<li>Ayyaka <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> tho Gemini.</li>
+</ol>
+<div class="note"><b>SEB config locked unte</b> — exam config lo "Allow switching to other applications" OFF unte overlay ki clicks pani cheyyavu, kaani chudachu. Alt+Tab kuda block aithe tray icon nunchi show/hide vaadu.</div>
+<h2>Troubleshooting</h2>
     <ul class="flow">
       <li>Hotkey pani cheyyakapothe — tray icon nunchi click chey.</li>
       <li>Overlay kinda pothunte — CodeTantra ni windowed ga vaadu.</li>
@@ -85,10 +95,43 @@
     </ul>
   </section>
 
-  <section id="gemini" class="pane">
+  <section id="typer" class="pane">
+  <h1>Auto Typer</h1>
+  <p class="sub">Gemini answer ni ikkada paste chey. START nokki, 3s lo CodeTantra lo answer rayalsina chota click chey. App type chestundi.</p>
+  <div class="trow">
+    <button class="seg on" id="tySingle">SINGLE</button>
+    <button class="seg" id="tyMulti">MULTI</button>
+  </div>
+  <textarea id="tyBox" placeholder="Answer ikkada paste chey..."></textarea>
+  <div class="trow"><span class="tlabel">SPEED</span>
+    <button class="seg on" id="tyFast">FAST</button>
+    <button class="seg" id="tyHuman">HUMAN</button>
+  </div>
+  <div class="trow"><span class="tlabel">INDENT</span>
+    <button class="seg on" id="tyAuto">AUTO</button>
+    <button class="seg" id="tyManual">MANUAL</button>
+  </div>
+  <div class="trow"><span class="tlabel">FOCUS</span>
+    <button class="seg on" id="tyClick">CLICK</button>
+    <button class="seg" id="tyNoClick">NONE</button>
+  </div>
+  <div class="trow"><span class="tlabel">KEYS</span>
+    <button class="seg on" id="tyCompat">COMPAT</button>
+    <button class="seg" id="tyUnicode">UNICODE</button>
+  </div>
+  <p class="thint" id="tyHint">Target field lo click chesi 3 seconds wait chey. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> tho direct start kuda cheyyachu.</p>
+  <div class="trow">
+    <button id="tyStart" class="tstart">START</button>
+    <button id="tyClear" class="tclear">CLEAR</button>
+  </div>
+  <div id="tyStatus" class="tstatus"></div>
+  <div class="note"><b>CodeTantra paste block chestundi</b> — kani ee feature nijam ga keyboard keys pampistundi, so editor lo type avutundi. macOS lo okkasari Accessibility permission ivvali: System Settings &rarr; Privacy &amp; Security &rarr; Accessibility &rarr; Eclipse Pro ON.</div>
+</section>
+<section id="gemini" class="pane">
     <div class="gbar">
       <button id="loginBtn">Login in separate window</button>
-      <button id="reloadBtn">Reload</button>
+      <button id="capBtn">Capture question</button>
+    <button id="reloadBtn">Reload</button>
     </div>
     <div id="gwrap"></div>
     <div id="loadErr" class="overlay-msg hidden">Load fail ayindi. <button id="retry">Retry</button></div>

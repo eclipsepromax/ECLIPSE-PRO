@@ -1,6 +1,6 @@
 {
   "name": "eclipse-pro",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Eclipse Pro - overlay assistant",
   "main": "main.js",
   "scripts": {
@@ -31,10 +31,16 @@
     ],
     "mac": {
       "target": [
-        "dmg"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
       ],
       "identity": null,
-      "category": "public.app-category.developer-tools"
+      "category": "public.app-category.developer-tools",
+      "artifactName": "Eclipse-Pro-${version}-arm64.dmg"
     },
     "win": {
       "target": [
@@ -45,7 +51,7 @@
           ]
         }
       ],
-      "artifactName": "Eclipse-Pro-Setup.exe",
+      "artifactName": "Eclipse-Pro-${version}-Setup.exe",
       "icon": "build/icon.png"
     },
     "nsis": {

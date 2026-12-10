@@ -9,6 +9,11 @@ contextBridge.exposeInMainWorld('eclipse', {
   licenseState: () => ipcRenderer.invoke('license:state'),
   activate: (key) => ipcRenderer.invoke('license:activate', key),
   clearLicense: () => ipcRenderer.invoke('license:clear'),
+  typeText: (opts) => ipcRenderer.invoke('typer:run', opts),
+  captureDone: (rect) => ipcRenderer.send('capture:done', rect),
+  captureAction: (rect, action) => ipcRenderer.send('capture:action', rect, action),
+  captureCancel: () => ipcRenderer.send('capture:cancel'),
+  copyText: (t) => ipcRenderer.invoke('copy:text', t),
   geminiPreload: pathToFileURL(path.join(__dirname, 'src', 'gemini-preload.js')).href,
   ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 });

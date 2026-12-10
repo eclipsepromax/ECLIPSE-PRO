@@ -1,0 +1,35 @@
+name: Build All
+
+on:
+workflow_dispatch:
+push:
+tags: ['v*']
+
+jobs:
+win:
+runs-on: windows-latest
+steps:
+- uses: actions/checkout@v4
+- uses: actions/setup-node@v4
+with: { node-version: 20 }
+- run: npm ci
+- run: npx electron-builder --win nsis --publish never
+- uses: actions/upload-artifact@v4
+if: always()
+with:
+name: win-installer
+path: dist/*.exe
+
+mac:
+runs-on: macos-14
+steps:
+- uses: actions/checkout@v4
+- uses: actions/setup-node@v4
+with: { node-version: 20 }
+- run: npm ci
+- run: npx electron-builder --mac dmg --arm64 --publish never
+- uses: actions/upload-artifact@v4
+if: always()
+with:
+name: mac-installer
+path: dist/*.dmg

@@ -1,3 +1,6 @@
+import { tgWebhook, payWebhook, adminApprove, adminReject } from './tgbot.js';
+import { REDEEM_UI } from './redeemadmin.js';
+import { ADMIN_HTML as ADMIN_UI } from './admin.js';
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': 'content-type,authorization',
@@ -17,7 +20,7 @@ const licId = (k) => 'lic:' + norm(k);
 const adminOk = (req, env) => (req.headers.get('authorization') || '') === 'Bearer ' + env.ADMIN_PASS;
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const p = url.pathname;
 
@@ -46,7 +49,7 @@ export default {
         lic.deviceId = deviceId;
         lic.deviceLabel = deviceLabel || 'unknown';
         lic.activatedAt = now;
-        lic.expiresAt = now + 24 * 60 * 60 * 1000;
+        lic.expiresAt = now + (lic.durationMs || 86400000);
         await env.LICENSES.put(licId(k), JSON.stringify(lic));
       }
       return json({ ok: true, expiresAt: lic.expiresAt });
@@ -83,11 +86,29 @@ async function makeKey(env, extra) {
   const lic = {
     key, createdAt: Date.now(), activatedAt: null, expiresAt: null,
     deviceId: null, deviceLabel: null, revoked: false,
-    note: extra.note || 'telegram', source: 'telegram',
+    note: extra.note || 'telegram', source: 'telegram', durationMs: extra.durationMs || 86400000,
     tgId: extra.tgId || null, tgUser: extra.tgUser || null
   };
   await env.LICENSES.put(licId(key), JSON.stringify(lic));
   return key;
+}
+
+if (p === '/api/bot/redeem' && req.method === 'POST') {
+if (!botOk(req, env)) return json({ error: 'unauthorized' }, 401);
+const { code } = await req.json().catch(() => ({}));
+if (!env.REDEEM_AGENT_URL) return json({ ok: false, error: 'agent_off' }, 503);
+try {
+const r = await fetch(env.REDEEM_AGENT_URL.replace(/\/$/, '') + '/redeem', {
+method: 'POST',
+headers: { 'content-type': 'application/json', 'x-agent-key': env.REDEEM_AGENT_TOKEN || '' },
+body: JSON.stringify({ code: String(code || '') }),
+signal: AbortSignal.timeout(45000)
+});
+const d = await r.json().catch(() => ({}));
+return json({ ok: true, status: d.status || 'unknown', text: d.text || '' });
+} catch {
+return json({ ok: false, error: 'agent_down' }, 503);
+}
 }
 
 if (p === '/api/bot/claim' && req.method === 'POST') {
@@ -163,7 +184,43 @@ if (p === '/api/bot/stats' && req.method === 'GET') {
 
 /* ---------- admin ---------- */
 
-    if (p === '/admin') return html(ADMIN_HTML);
+    if (p === '/admin') return html(ADMIN_UI);
+if (p === '/api/tg/webhook' && req.method === 'POST') return tgWebhook(req, env, ctx);
+
+if (p === '/admin/redeems') return html(REDEEM_UI);
+
+if (p === '/api/admin/redeems' && req.method === 'GET') {
+if (!adminOk(req, env)) return json({ error: 'unauthorized' }, 401);
+const list = await env.LICENSES.list({ prefix: 'ord:' });
+const pending = [];
+let today = 0, rejected = 0;
+const dayStart = new Date().setUTCHours(0, 0, 0, 0);
+for (const k of list.keys) {
+const o = JSON.parse((await env.LICENSES.get(k.name)) || '{}');
+if (o.state === 'pending' || o.state === 'await_code') pending.push(o);
+else if (o.state === 'done' && o.approvedAt && o.approvedAt >= dayStart) today++;
+else if (o.state === 'rejected' && o.rejectedAt && o.rejectedAt >= dayStart) rejected++;
+}
+pending.sort((a, b) => b.at - a.at);
+return json({ pending, today, rejected });
+}
+
+if (p === '/api/admin/redeem/approve' && req.method === 'POST') {
+if (!adminOk(req, env)) return json({ error: 'unauthorized' }, 401);
+const { orderId } = await req.json().catch(() => ({}));
+const r = await adminApprove(env, orderId);
+return json(r, r.ok ? 200 : 400);
+}
+
+if (p === '/api/admin/redeem/reject' && req.method === 'POST') {
+if (!adminOk(req, env)) return json({ error: 'unauthorized' }, 401);
+const { orderId } = await req.json().catch(() => ({}));
+const r = await adminReject(env, orderId);
+return json(r, r.ok ? 200 : 400);
+}
+
+if (p === '/pay/webhook' && req.method === 'POST') return payWebhook(req, env);
+if (p === '/pay/return') return html('<!doctype html><meta charset=utf-8><body style="font:14px system-ui;background:#07090e;color:#e9eef8;display:grid;place-items:center;height:100vh"><div>Payment complete. Telegram ki tirigi vellu - key akkada vastundi.</div>');
 
     if (p === '/api/admin/login' && req.method === 'POST') {
       const { pass } = await req.json().catch(() => ({}));
@@ -173,7 +230,60 @@ if (p === '/api/bot/stats' && req.method === 'GET') {
     if (p.startsWith('/api/admin/')) {
       if (!adminOk(req, env)) return json({ error: 'unauthorized' }, 401);
 
-      if (p === '/api/admin/keys' && req.method === 'GET') {
+      if (p === '/api/admin/stats' && req.method === 'GET') {
+      const list = await env.LICENSES.list({ prefix: 'lic:' });
+      let unused = 0, active = 0, expired = 0, revoked = 0;
+      for (const k of list.keys) {
+        const l = JSON.parse((await env.LICENSES.get(k.name)) || '{}');
+        if (l.revoked) revoked++;
+        else if (l.expiresAt && Date.now() > l.expiresAt) expired++;
+        else if (l.deviceId) active++;
+        else unused++;
+      }
+      return json({ total: list.keys.length, unused, active, expired, revoked });
+    }
+
+    if (p === '/api/admin/restore' && req.method === 'POST') {
+      const { key } = await req.json().catch(() => ({}));
+      const raw = await env.LICENSES.get(licId(key));
+      if (!raw) return json({ error: 'not found' }, 404);
+      const lic = JSON.parse(raw);
+      lic.revoked = false;
+      await env.LICENSES.put(licId(key), JSON.stringify(lic));
+      return json({ ok: true });
+    }
+
+    if (p === '/api/admin/bulk' && req.method === 'POST') {
+      const { action, keys } = await req.json().catch(() => ({}));
+      const list = Array.isArray(keys) ? keys : [];
+      let n = 0;
+      for (const k of list) {
+        const id = licId(k);
+        const raw = await env.LICENSES.get(id);
+        if (!raw) continue;
+        if (action === 'delete') { await env.LICENSES.delete(id); n++; continue; }
+        const lic = JSON.parse(raw);
+        if (action === 'revoke') lic.revoked = true;
+        if (action === 'restore') lic.revoked = false;
+        if (action === 'reset') { lic.deviceId = null; lic.deviceLabel = null; lic.activatedAt = null; lic.expiresAt = null; }
+        await env.LICENSES.put(id, JSON.stringify(lic));
+        n++;
+      }
+      return json({ ok: true, count: n });
+    }
+
+    if (p === '/api/admin/export' && req.method === 'GET') {
+      const list = await env.LICENSES.list({ prefix: 'lic:' });
+      const lines = ['key,status,device,expires,note,created'];
+      for (const k of list.keys) {
+        const l = JSON.parse((await env.LICENSES.get(k.name)) || '{}');
+        const st = l.revoked ? 'revoked' : (l.expiresAt && Date.now() > l.expiresAt ? 'expired' : (l.deviceId ? 'active' : 'unused'));
+        lines.push([l.key, st, (l.deviceLabel || '').replace(/,/g, ' '), l.expiresAt ? new Date(l.expiresAt).toISOString() : '', (l.note || '').replace(/,/g, ' '), new Date(l.createdAt).toISOString()].join(','));
+      }
+      return new Response(lines.join('\n'), { headers: { 'content-type': 'text/csv;charset=utf-8', 'content-disposition': 'attachment; filename="eclipse-keys.csv"', ...CORS } });
+    }
+
+    if (p === '/api/admin/keys' && req.method === 'GET') {
         const list = await env.LICENSES.list({ prefix: 'lic:' });
         const out = [];
         for (const k of list.keys) {
@@ -185,46 +295,27 @@ if (p === '/api/bot/stats' && req.method === 'GET') {
       }
 
       if (p === '/api/admin/keys' && req.method === 'POST') {
-        const { count = 1, note = '' } = await req.json().catch(() => ({}));
-        const n = Math.min(Math.max(parseInt(count) || 1, 1), 50);
-        const made = [];
-        for (let i = 0; i < n; i++) {
-          const key = newKey();
-          const rec = { key, note, createdAt: Date.now(), activatedAt: null, expiresAt: null, deviceId: null, deviceLabel: null, revoked: false };
-          await env.LICENSES.put(licId(key), JSON.stringify(rec));
-          made.push(key);
-        }
-        return json({ keys: made });
-      }
+const { count = 1, note = '', durationMs } = await req.json().catch(() => ({}));
+const n = Math.min(Math.max(parseInt(count) || 1, 1), 50);
+const dm = Math.min(Math.max(parseInt(durationMs) || 86400000, 3600000), 31536000000);
+const made = [];
+for (let i = 0; i < n; i++) {
+const key = newKey();
+const rec = { key, note, durationMs: dm, createdAt: Date.now(), activatedAt: null, expiresAt: null, deviceId: null, deviceLabel: null, revoked: false };
+await env.LICENSES.put(licId(key), JSON.stringify(rec));
+made.push(key);
+}
+return json({ keys: made });
+}
 
-      if (p === '/api/admin/revoke' && req.method === 'POST') {
-        const { key } = await req.json().catch(() => ({}));
-        const raw = await env.LICENSES.get(licId(key));
-        if (!raw) return json({ error: 'not found' }, 404);
-        const lic = JSON.parse(raw);
-        lic.revoked = true;
-        await env.LICENSES.put(licId(key), JSON.stringify(lic));
-        return json({ ok: true });
-      }
-
-      if (p === '/api/admin/reset' && req.method === 'POST') {
-        const { key } = await req.json().catch(() => ({}));
-        const raw = await env.LICENSES.get(licId(key));
-        if (!raw) return json({ error: 'not found' }, 404);
-        const lic = JSON.parse(raw);
-        lic.deviceId = null; lic.deviceLabel = null; lic.activatedAt = null; lic.expiresAt = null;
-        await env.LICENSES.put(licId(key), JSON.stringify(lic));
-        return json({ ok: true });
-      }
-
-      if (p === '/api/admin/key' && req.method === 'DELETE') {
-        const { key } = await req.json().catch(() => ({}));
-        await env.LICENSES.delete(licId(key));
-        return json({ ok: true });
-      }
+    if (p === '/api/admin/key' && req.method === 'DELETE') {
+      const { key } = await req.json().catch(() => ({}));
+      await env.LICENSES.delete(licId(key));
+      return json({ ok: true });
     }
+}
 
-    return json({ error: 'not found' }, 404);
+  return json({ error: 'not found' }, 404);
   }
 };
 
